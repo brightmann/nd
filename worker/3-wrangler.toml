@@ -1,0 +1,19 @@
+name = "nd"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.css"]
+fallthrough = true
+
+# Secrets (set in the Cloudflare dashboard, never in this file):
+#   DATABASE_URL  Neon Postgres connection string
+#   SECRET        random string used to sign login cookies
+# Optional variable:
+#   ALLOW_SIGNUP  set to "true" to let anyone register (off by default)
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
