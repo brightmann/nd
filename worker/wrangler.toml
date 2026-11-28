@@ -15,5 +15,5 @@ fallthrough = true
 #   ALLOW_SIGNUP  set to "true" to let anyone register (off by default)
 
 [assets]
-directory = "./public"
+directory = "../public"
 binding = "ASSETS"
