@@ -159,7 +159,7 @@ async function handle(request, env) {
     if (path === '/posts') {
       const p = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1)
       const [{ count }] = await sql`SELECT count(*)::int AS count FROM posts`
-      const rows = await sql`SELECT id, title FROM posts ORDER BY id LIMIT ${PER_PAGE} OFFSET ${PER_PAGE * (p - 1)}`
+      const rows = await sql`SELECT id, title FROM posts ORDER BY id DESC LIMIT ${PER_PAGE} OFFSET ${PER_PAGE * (p - 1)}`
       const totalPage = Math.ceil(count / PER_PAGE)
       return page(
         `<div class="posts"><header><h1>文章列表 ${count}</h1>${user ? '<a href="/posts/new">新增文章</a>' : ''}</header>` +
