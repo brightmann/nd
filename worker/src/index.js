@@ -165,7 +165,7 @@ async function handle(request, env) {
       const rows = await sql`SELECT id, title FROM posts ORDER BY "createdAt" DESC, id DESC LIMIT ${PER_PAGE} OFFSET ${PER_PAGE * (p - 1)}`
       const totalPage = Math.ceil(count / PER_PAGE)
       return page(
-        `<div class="posts"><header><h1>文章列表 ${count}</h1>${user ? '<a href="/posts/new">新增文章</a>' : ''}</header>` +
+        `<div class="posts">${user ? '<header><a href="/posts/new">新增文章</a></header>' : ''}` +
           rows.map((r) => `<div class="onePost"><a href="/posts/${r.id}">${esc(r.title)}</a></div>`).join('') +
           pager(p, totalPage) +
           `</div>`,
