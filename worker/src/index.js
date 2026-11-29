@@ -154,7 +154,7 @@ async function handle(request, env) {
 
   if (request.method === 'GET') {
     if (path === '/') {
-      return page(`<div class="cover"><img src="/logo.png"><h1>刘圳槟的个人博客</h1><p>我是一个爱学习的人</p><p><a href="/posts">文章列表</a></p></div>`)
+      return page(`<div class="cover"><img src="/logo.png"><h1>blog of brite</h1><p>我是一个爱学习的人</p><p><a href="/posts">文章列表</a></p></div>`)
     }
     const pm = /^\/posts\/page\/(\d+)$/.exec(path)
     if (path === '/posts' || pm) {
