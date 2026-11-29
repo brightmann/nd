@@ -24,8 +24,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Build static mirror
-        run: node scripts/build-pages.mjs
+      - name: Build site
+        run: |
+          mkdir -p dist
+          cp site/index.html dist/index.html
+          cp site/index.html dist/404.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
