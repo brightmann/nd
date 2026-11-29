@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>blog of brite</title>
+<style>
+#bar{position:fixed;top:0;left:0;right:0;z-index:9;background:#fff;border-bottom:1px solid #eee;padding:6px 16px;display:flex;gap:14px;align-items:center;font-size:14px}
+#bar .sp{margin-right:auto}
+#app{padding-top:36px}
+</style></head>
+<body>
+<div id="bar"></div>
+<div id="app"></div>
+<script>
+var API = 'https://nd.brightmann.workers.dev';
+var app = document.getElementById('app'), bar = document.getElementById('bar');
+var stylesDone = false, seq = 0;
+function tok(){ return localStorage.getItem('nd_token'); }
+function who(){ return localStorage.getItem('nd_user'); }
+function headers(extra){ var h = extra || {}; if (tok()) h.authorization = 'Bearer ' + tok(); return h; }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function go(p){ location.hash = '#' + p; }
+function renderBar(){
+  bar.innerHTML = '<a href="#/">首页</a><a href="#/posts">文章列表</a><span class="sp"></span>' +
+    (who() ? '<span>当前用户为' + esc(who()) + '</span><a href="#/logout">退出</a>' : '<a href="#/sign_in">登录</a>');
+}
+function formHtml(fields, button){
+  return '<div class="form-wrapper"><form id="f">' + fields.map(function(f){
+    return '<div class="field field-' + f.key + '"><label class="label"><span class="label-text">' + f.label + '</span>' +
+      (f.type === 'textarea' ? '<textarea class="control" name="' + f.key + '"></textarea>' : '<input class="control" type="' + f.type + '" name="' + f.key + '">') +
+      '</label><p class="err" data-err="' + f.key + '"></p></div>';
+  }).join('') + '<div><button type="submit">' + button + '</button></div></form></div>';
+}
+function wireForm(action, onOk){
+  document.getElementById('f').addEventListener('submit', async function(e){
+    e.preventDefault();
+    var data = {}; new FormData(e.target).forEach(function(v,k){ data[k] = v; });
+    document.querySelectorAll('[data-err]').forEach(function(p){ p.textContent = ''; });
+    var r, body;
+    try {
+      r = await fetch(API + action, { method: 'POST', headers: headers({'content-type':'application/json'}), body: JSON.stringify(data) });
+      body = await r.json().catch(function(){ return null; });
+    } catch (err) { alert('网络错误'); return; }
+    if (r.status === 422 && body && typeof body === 'object') {
+      Object.keys(body).forEach(function(k){ var p = document.querySelector('[data-err="' + k + '"]'); if (p) p.textContent = [].concat(body[k]).join(','); });
+    } else if (r.status === 401) {
+      localStorage.removeItem('nd_token'); localStorage.removeItem('nd_user'); renderBar();
+      alert(body); go('/sign_in');
+    } else if (r.ok) { onOk(body); }
+    else { alert('出错了 (' + r.status + ')'); }
+  });
+}
+async function route(){
+  var my = ++seq;
+  renderBar();
+  var p = location.hash.replace(/^#/, '') || '/';
+  p = p.replace(/\/+$/, '') || '/';
+  if (p === '/logout') { localStorage.removeItem('nd_token'); localStorage.removeItem('nd_user'); return go('/posts'); }
+  if (p === '/sign_in') {
+    app.innerHTML = '<div class="posts"><h1>登录</h1></div>' + formHtml([{label:'用户名',type:'text',key:'username'},{label:'密码',type:'password',key:'password'}], '登录');
+    return wireForm('/api/v1/session', function(b){
+      if (!b || !b.token) return alert('登录失败');
+      localStorage.setItem('nd_token', b.token); localStorage.setItem('nd_user', b.username);
+      alert('登陆成功'); go('/posts');
+    });
+  }
+  if (p === '/posts/new') {
+    if (!tok()) return go('/sign_in');
+    app.innerHTML = '<div class="posts"><h1>新增文章</h1></div>' + formHtml([{label:'标题',type:'text',key:'title'},{label:'内容',type:'textarea',key:'content'}], '提交');
+    return wireForm('/api/v1/posts', function(){ alert('提交成功'); go('/posts'); });
+  }
+  app.innerHTML = '<p style="padding:16px">加载中…</p>';
+  var r;
+  try { r = await fetch(API + p, { headers: headers() }); } catch (e) { app.innerHTML = '<p style="padding:16px">网络错误</p>'; return; }
+  if (my !== seq) return;
+  var html = await r.text();
+  if (my !== seq) return;
+  if (!r.ok) { app.innerHTML = '<p style="padding:16px">' + esc(r.status === 404 ? '页面不存在' : '出错了 (' + r.status + ')') + '</p>'; return; }
+  var doc = new DOMParser().parseFromString(html, 'text/html');
+  if (!stylesDone) {
+    doc.querySelectorAll('head style').forEach(function(s){ document.head.appendChild(document.importNode(s, true)); });
+    stylesDone = true;
+  }
+  doc.querySelectorAll('script').forEach(function(s){ s.remove(); });
+  doc.querySelectorAll('a[href^="/"]').forEach(function(a){ a.setAttribute('href', '#' + a.getAttribute('href')); });
+  doc.querySelectorAll('[src^="/"]').forEach(function(a){ a.setAttribute('src', API + a.getAttribute('src')); });
+  document.title = doc.title || 'blog of brite';
+  app.innerHTML = doc.body.innerHTML;
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body></html>
