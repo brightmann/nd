@@ -2,7 +2,7 @@ import { neon } from '@neondatabase/serverless'
 import { marked } from 'marked'
 import mdCss from 'github-markdown-css/github-markdown.css'
 
-const PER_PAGE = 10
+const PER_PAGE = 5
 const enc = new TextEncoder()
 
 const css = `
@@ -138,11 +138,11 @@ function pager(page, totalPage) {
   let prev = 0
   for (const p of pages) {
     if (prev && p - prev > 1) out.push('<span>...</span>')
-    out.push(`<a href="/posts?page=${p}">${p}</a>`)
+    out.push(`<a href="/posts/page/${p}">${p}</a>`)
     prev = p
   }
-  return `<div class="pager">${page > 1 ? `<a href="/posts?page=${page - 1}">上一页</a>` : ''}${out.join('')}${
-    page < totalPage ? `<a href="/posts?page=${page + 1}">下一页</a>` : ''
+  return `<div class="pager">${page > 1 ? `<a href="/posts/page/${page - 1}">上一页</a>` : ''}${out.join('')}${
+    page < totalPage ? `<a href="/posts/page/${page + 1}">下一页</a>` : ''
   }</div>`
 }
 
@@ -156,8 +156,11 @@ async function handle(request, env) {
     if (path === '/') {
       return page(`<div class="cover"><img src="/logo.png"><h1>刘圳槟的个人博客</h1><p>我是一个爱学习的人</p><p><a href="/posts">文章列表</a></p></div>`)
     }
-    if (path === '/posts') {
-      const p = Math.max(1, parseInt(url.searchParams.get('page'), 10) || 1)
+    const pm = /^\/posts\/page\/(\d+)$/.exec(path)
+    if (path === '/posts' || pm) {
+      const qp = parseInt(url.searchParams.get('page'), 10)
+      if (!pm && qp > 1) return Response.redirect(`${url.origin}/posts/page/${qp}`, 301)
+      const p = Math.max(1, (pm && Number(pm[1])) || qp || 1)
       const [{ count }] = await sql`SELECT count(*)::int AS count FROM posts`
       const rows = await sql`SELECT id, title FROM posts ORDER BY "createdAt" DESC, id DESC LIMIT ${PER_PAGE} OFFSET ${PER_PAGE * (p - 1)}`
       const totalPage = Math.ceil(count / PER_PAGE)
