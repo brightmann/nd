@@ -86,6 +86,8 @@ async function route(){
   app.innerHTML = doc.body.innerHTML;
   window.scrollTo(0, 0);
 }
+var pp = location.pathname.replace(/^\/nd/, '');
+if (pp && pp !== '/' && !location.hash) history.replaceState(null, '', '/nd/#' + pp.replace(/\/+$/, ''));
 window.addEventListener('hashchange', route);
 route();
 </script>
