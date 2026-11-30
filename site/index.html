@@ -10,6 +10,18 @@
 <div id="bar"></div>
 <div id="app"></div>
 <script>
+// ============================================================
+// ALLOWED VIDEO / EMBED SITES  (edit this list on GitHub)
+// Only <iframe> embeds from these sites will show in posts.
+// Add one site per line in quotes, then a comma. Example: 'vimeo.com',
+// Use the bare domain (no https://, no path). Subdomains are included.
+var ALLOWED_IFRAME_DOMAINS = [
+  'youtube.com',
+  'youtube-nocookie.com',
+  'youku.com',
+  'videa.hu',
+];
+// ============================================================
 var API = 'https://nd.brightmann.workers.dev';
 var app = document.getElementById('app'), bar = document.getElementById('bar');
 var stylesDone = false, seq = 0;
@@ -17,6 +29,45 @@ function tok(){ return localStorage.getItem('nd_token'); }
 function who(){ return localStorage.getItem('nd_user'); }
 function headers(extra){ var h = extra || {}; if (tok()) h.authorization = 'Bearer ' + tok(); return h; }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+var OK_TAGS = 'a abbr b blockquote br caption code col colgroup dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 header hr i iframe img ins kbd li mark ol p pre q s small span strike strong sub summary sup table tbody td tfoot th thead tr u ul video source audio'.split(' ');
+var OK_ATTRS = 'href src alt title width height class id colspan rowspan align controls poster allowfullscreen frameborder allow loading referrerpolicy start type lang'.split(' ');
+function hostOk(h){
+  h = h.toLowerCase();
+  return ALLOWED_IFRAME_DOMAINS.some(function(d){ d = d.toLowerCase(); return h === d || h.slice(-d.length - 1) === '.' + d; });
+}
+function cleanUrl(v, isIframe){
+  v = String(v).replace(/[\u0000-\u0020]/g, '');
+  if (v.slice(0, 2) === '//') v = 'https:' + v;
+  if (isIframe) {
+    try { var u = new URL(v); return (u.protocol === 'https:' && hostOk(u.hostname)) ? u.href : null; } catch (e) { return null; }
+  }
+  if (v.charAt(0) === '/' || v.charAt(0) === '#') return v;
+  if (/^(https?:|mailto:)/i.test(v)) return v;
+  return null;
+}
+function sanitize(root){
+  Array.prototype.slice.call(root.querySelectorAll('*')).forEach(function(el){
+    if (!el.parentNode) return;
+    var tag = el.tagName.toLowerCase();
+    if (OK_TAGS.indexOf(tag) < 0) {
+      if (/^(script|style|iframe|object|embed|svg|math|template|noscript|textarea|select|option|form|link|meta|base)$/.test(tag)) el.remove();
+      else { while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el); el.remove(); }
+      return;
+    }
+    Array.prototype.slice.call(el.attributes).forEach(function(a){
+      var n = a.name.toLowerCase();
+      if (OK_ATTRS.indexOf(n) < 0) { el.removeAttribute(a.name); return; }
+      if (n === 'href' || n === 'src' || n === 'poster') {
+        var c = cleanUrl(a.value, tag === 'iframe' && n === 'src');
+        if (c === null) { if (tag === 'iframe') el.remove(); else el.removeAttribute(a.name); }
+        else el.setAttribute(a.name, c);
+      }
+    });
+    if (tag === 'iframe' && el.parentNode && !el.getAttribute('src')) el.remove();
+    if (tag === 'a' && el.getAttribute('href')) el.setAttribute('rel', 'noopener noreferrer');
+  });
+}
 function go(p){ location.hash = '#' + p; }
 function renderBar(){
   bar.innerHTML = '<a href="#/">首页</a><a href="#/posts">文章列表</a><span class="sp"></span>' +
@@ -79,11 +130,12 @@ async function route(){
     doc.querySelectorAll('head style').forEach(function(s){ document.head.appendChild(document.importNode(s, true)); });
     stylesDone = true;
   }
-  doc.querySelectorAll('script').forEach(function(s){ s.remove(); });
+  sanitize(doc.body);
   doc.querySelectorAll('a[href^="/"]').forEach(function(a){ a.setAttribute('href', '#' + a.getAttribute('href')); });
   doc.querySelectorAll('[src^="/"]').forEach(function(a){ a.setAttribute('src', API + a.getAttribute('src')); });
   document.title = doc.title || 'blog of brite';
-  app.innerHTML = doc.body.innerHTML;
+  app.textContent = '';
+  Array.prototype.slice.call(doc.body.childNodes).forEach(function(n){ app.appendChild(document.importNode(n, true)); });
   window.scrollTo(0, 0);
 }
 var pp = location.pathname.replace(/^\/nd/, '');
